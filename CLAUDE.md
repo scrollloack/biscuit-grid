@@ -26,7 +26,7 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 | Background music | `CHORDS`, `PATTERN`, `musicTick`, `setMusic`; the choice is stored under key `blocks-music` |
 | Saved game | `save`, `load`, key `blocks-game` |
 | Best score storage | `store`, key `blocks-best` |
-| Debug buttons | The `// DEBUG MENU` block at the end. Delete the block to remove them |
+| Debug buttons | The `// DEBUG MENU` block at the end. Hidden unless the address ends with `?debug`. Keep the block: the owner wants it disabled, not deleted |
 
 ## Rules
 

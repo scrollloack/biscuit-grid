@@ -26,7 +26,7 @@ A phone on the same Wi-Fi can play at `http://<your-PC-IP>:8000`. It cannot inst
 There is no test suite. Play the game before you send a change:
 
 1. Place a piece and clear a line.
-2. Use the debug buttons at the bottom: **Combo**, **Lose** and **Record** (a loss with a new high score).
+2. Add `?debug` to the address (`http://127.0.0.1:8000/?debug`) to show the debug buttons at the bottom: **Combo**, **Lose** and **Record** (a loss with a new high score).
 3. Try it at phone size. In Chrome or Edge, press F12 and switch on the device toolbar.
 
 ## Ground rules

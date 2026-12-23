@@ -460,8 +460,8 @@ openMenu();
 // Offline support. Skipped on localhost so edits show on refresh; open http://127.0.0.1:8000 to test it locally.
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js');
 
-// DEBUG MENU: delete this whole block to remove it.
-{
+// DEBUG MENU: hidden unless the address ends with ?debug (for example http://127.0.0.1:8000/?debug).
+if (new URLSearchParams(location.search).has('debug')) {
   const bar = document.body.appendChild(document.createElement('div'));
   bar.style.cssText = 'display:flex;gap:12px';
   const add = (label, fn) => Object.assign(bar.appendChild(document.createElement('button')), {textContent: label, onclick: fn});
