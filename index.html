@@ -2,7 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blocks prototype</title>
+<meta name="theme-color" content="#f6efe4">
+<title>Blocks</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <style>
 :root { --board: min(94vw, 56vh, 480px); --cell: calc(var(--board) / 8); --bg: #f6efe4; --ink: #3b2f2f; --well: #e3d7c3; }
 * { box-sizing: border-box; }
@@ -233,6 +236,9 @@ function start() {
 
 $('again').onclick = () => { $('over').close(); start(); };
 start();
+
+// Offline support. Skipped on localhost so edits show on refresh; open http://127.0.0.1:8000 to test it locally.
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js');
 
 // DEBUG MENU: delete this whole block to remove it.
 {
