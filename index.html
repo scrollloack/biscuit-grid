@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blocks prototype</title>
+<style>
+:root { --board: min(94vw, 56vh, 480px); --cell: calc(var(--board) / 8); --bg: #f6efe4; --ink: #3b2f2f; --well: #e3d7c3; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-evenly;
+  background: var(--bg); color: var(--ink); font: 600 20px system-ui, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+}
+header { width: var(--board); margin-bottom: 40px; /* room for the score pop-up */ display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; }
+header b { font-size: 36px; margin-left: 8px; }
+header .best { font-size: 16px; }
+header .best b { font-size: 24px; }
+.confetti { position: fixed; top: -16px; width: 10px; height: 14px; z-index: 2; pointer-events: none; }
+.popup { position: fixed; left: 50%; z-index: 2; pointer-events: none; white-space: nowrap; font-size: 30px; line-height: 36px; font-weight: 800; }
+#board {
+  width: var(--board); height: var(--board); display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  background: var(--well); border-radius: 8px; box-shadow: 0 0 0 6px var(--well);
+}
+#board div { border-radius: 18%; box-shadow: inset 0 0 0 1.5px var(--bg); }
+#board .full, .piece i { box-shadow: inset 0 0 0 1.5px var(--bg), inset 0 -4px 0 rgba(0, 0, 0, .18); }
+#board .ghost { opacity: .45; }
+#board .dead { background: #a39a8c !important; transform: scale(.86); transition: background .25s, transform .25s; }
+#tray { display: grid; grid-template-columns: repeat(3, 1fr); width: var(--board); height: calc(var(--cell) * 3); }
+#tray > div { display: grid; place-items: center; }
+.piece { --c: calc(var(--cell) * .5); display: grid; grid-auto-rows: var(--c); grid-auto-columns: var(--c); }
+.piece i { border-radius: 18%; }
+.piece.stuck { opacity: .35; }
+.piece.drag { --c: var(--cell); position: fixed; z-index: 1; pointer-events: none; opacity: .9; }
+button { font: inherit; min-height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); }
+dialog { border: 0; padding: 0; background: none; color: var(--ink); overflow: visible; }
+.card { border-radius: 16px; padding: 24px 32px; text-align: center; background: var(--bg); }
+dialog[open] .card { animation: pop .4s cubic-bezier(.2, 1.4, .4, 1); } /* not on dialog: a transform there would trap the fixed confetti */
+dialog::backdrop { background: rgba(59, 47, 47, .5); animation: fade .4s; }
+dialog h2 { margin: 0 0 8px; }
+dialog p { margin: 0 0 16px; }
+dialog #final { display: block; font-size: 48px; }
+dialog #msg.win { color: #e4572e; font-size: 24px; }
+dialog #goal { font-size: 16px; opacity: .7; }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+</style>
+<body>
+<header><div class="best">Best<b id="best">0</b></div><div>Score<b id="score">0</b></div></header>
+<div id="board"></div>
+<div id="tray"></div>
+<dialog id="over"><div class="card"><h2>No more moves</h2><p>Score<b id="final"></b></p><p id="msg"></p><p id="goal"></p><button id="again">Play again</button></div></dialog>
+<script>
+const SIZE = 8;
+const COLORS = ['#e4572e', '#f3a712', '#3fa34d', '#2e86ab', '#8e5bd0', '#d1478c'];
+const BASE = ['x', 'xx', 'xxx', 'xxxx', 'xxxxx', 'xx/xx', 'xxx/xxx', 'xxx/xxx/xxx',
+  'xx/x.', 'xxx/x../x..', 'xxx/.x.', 'xx./.xx', '.xx/xx.', 'x../xxx', '..x/xxx'];
+
+// Quarter turn clockwise; result stays anchored at 0,0 and sorted so duplicates compare equal.
+const rotate = sh => {
+  const h = Math.max(...sh.map(([r]) => r));
+  return sh.map(([r, c]) => [c, h - r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+};
+const SHAPES = [...new Map(BASE.flatMap(s => {
+  let sh = s.split('/').flatMap((row, r) => [...row].flatMap((ch, c) => ch === 'x' ? [[r, c]] : []));
+  return [0, 1, 2, 3].map(() => sh = rotate(sh));
+}).map(sh => [JSON.stringify(sh), sh])).values()];
+
+const $ = id => document.getElementById(id);
+const boardEl = $('board'), trayEl = $('tray');
+const cells = Array.from({length: SIZE * SIZE}, () => boardEl.appendChild(document.createElement('div')));
+const idx = [...Array(SIZE).keys()];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+let grid, tray, score; // grid holds 0 or a colour string
+// Storage throws in sandboxed viewers and some private modes; the game must still run without it.
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+let best = +store.get('blocks-best') || 0, beaten; // beaten: old record already passed this game
+
+// Default: a short burst that lands just above the board frame. spread = longest start delay in ms.
+function confetti(n, parent = document.body, fall = boardEl.getBoundingClientRect().top - 12, spread = 200) {
+  for (let k = 0; k < n; k++) {
+    const el = parent.appendChild(document.createElement('i'));
+    el.className = 'confetti';
+    el.style.cssText = `left:${Math.random() * 100}vw;background:${pick(COLORS)}`;
+    el.animate([
+      {transform: 'translate(0, 0) rotate(0deg)'},
+      {opacity: 1, offset: .7},
+      {transform: `translate(${Math.random() * 80 - 40}px, ${fall * (.4 + Math.random() * .6)}px) rotate(${Math.random() * 720 - 360}deg)`, opacity: 0},
+    ], {duration: 1200 + Math.random() * 800, delay: Math.random() * spread, easing: 'cubic-bezier(.2, .6, .4, 1)'})
+      .onfinish = () => el.remove();
+  }
+}
+
+// Score pop-up in the gap above the board, so it never covers the pieces.
+function popup(text) {
+  const el = document.body.appendChild(document.createElement('div'));
+  el.className = 'popup';
+  el.textContent = text;
+  el.style.top = boardEl.getBoundingClientRect().top - 48 + 'px';
+  el.animate([
+    {transform: 'translate(-50%, 12px) scale(.4)', opacity: 0},
+    {transform: 'translate(-50%, 0) scale(1.15)', opacity: 1, offset: .2},
+    {transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: .75},
+    {transform: 'translate(-50%, -16px) scale(1)', opacity: 0},
+  ], {duration: 1200}).onfinish = () => el.remove();
+}
+
+const fits = (shape, r0, c0) => shape.every(([r, c]) => grid[r0 + r]?.[c0 + c] === 0);
+const fitsAnywhere = shape => idx.some(r => idx.some(c => fits(shape, r, c)));
+
+function deal() {
+  tray = idx.slice(0, 3).map(() => ({shape: pick(SHAPES), color: pick(COLORS)}));
+  // Never deal a dead hand: if none of the three fit, swap in a shape that does.
+  if (!tray.some(p => fitsAnywhere(p.shape))) tray[0].shape = pick(SHAPES.filter(fitsAnywhere));
+}
+
+function paint(ghost) {
+  grid.forEach((row, r) => row.forEach((v, c) => {
+    const el = cells[r * SIZE + c];
+    el.style.background = v || '';
+    el.className = v ? 'full' : '';
+  }));
+  if (ghost) for (const [r, c] of ghost.shape) {
+    const el = cells[(ghost.r + r) * SIZE + ghost.c + c];
+    el.style.background = ghost.color;
+    el.className = 'full ghost';
+  }
+  $('score').textContent = score;
+  $('best').textContent = best;
+}
+
+function paintTray() {
+  trayEl.replaceChildren(...tray.map((p, i) => {
+    const slot = document.createElement('div');
+    if (!p) return slot;
+    const el = slot.appendChild(document.createElement('div'));
+    el.className = 'piece' + (fitsAnywhere(p.shape) ? '' : ' stuck');
+    for (const [r, c] of p.shape)
+      el.appendChild(document.createElement('i')).style.cssText = `grid-area:${r + 1}/${c + 1};background:${p.color}`;
+    slot.onpointerdown = e => drag(e, el, i);
+    return slot;
+  }));
+}
+
+function drag(e, el, i) {
+  const p = tray[i], cell = boardEl.offsetWidth / SIZE;
+  const h = (Math.max(...p.shape.map(s => s[0])) + 1) * cell, w = (Math.max(...p.shape.map(s => s[1])) + 1) * cell;
+  const lift = e.pointerType === 'mouse' ? -h / 2 : 48; // touch: float the piece above the finger
+  let target = null;
+  el.classList.add('drag');
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    const left = ev.clientX - w / 2, top = ev.clientY - h - lift, b = boardEl.getBoundingClientRect();
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+    const r = Math.round((top - b.top) / cell), c = Math.round((left - b.left) / cell);
+    target = fits(p.shape, r, c) ? {r, c} : null;
+    paint(target && {...p, ...target});
+  };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    for (const t of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(t, t === 'pointermove' ? move : end);
+    if (target && ev.type === 'pointerup') drop(i, target.r, target.c);
+    else { paint(); paintTray(); }
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
+  move(e);
+}
+
+function drop(i, r0, c0) {
+  const p = tray[i];
+  for (const [r, c] of p.shape) grid[r0 + r][c0 + c] = p.color;
+  const rows = idx.filter(r => grid[r].every(Boolean)), cols = idx.filter(c => grid.every(row => row[c]));
+  const cleared = new Map(); // cell index -> colour, kept for the pop animation
+  for (const r of rows) for (const c of idx) cleared.set(r * SIZE + c, grid[r][c]);
+  for (const c of cols) for (const r of idx) cleared.set(r * SIZE + c, grid[r][c]);
+  for (const k of cleared.keys()) grid[Math.floor(k / SIZE)][k % SIZE] = 0;
+  const lines = rows.length + cols.length;
+  const gained = p.shape.length + 10 * lines * lines;
+  score += gained;
+  if (lines) popup(lines > 1 ? `Combo ×${lines}  +${gained}` : `+${gained}`);
+  if (lines > 1) confetti(30 * lines);
+  if (score > best) {
+    if (best && !beaten) confetti(60); // once per game, when the old record falls
+    beaten = true;
+    best = score;
+    store.set('blocks-best', best);
+  }
+  tray[i] = null;
+  if (!tray.some(Boolean)) deal();
+  paint();
+  paintTray();
+  for (const [k, color] of cleared) cells[k].animate(
+    [{background: color, transform: 'scale(1)'}, {background: color, transform: 'scale(0)'}],
+    {duration: 300, easing: 'ease-in'});
+  navigator.vibrate?.(lines ? [20, 30, 40] : 10);
+  if (!tray.some(q => q && fitsAnywhere(q.shape))) gameOver();
+}
+
+// Blocks grey out in a diagonal wave from the top-left, then the dialog pops in.
+function gameOver() {
+  cells.forEach((el, k) => {
+    if (!el.className) return;
+    el.style.transitionDelay = (Math.floor(k / SIZE) + k % SIZE) * 40 + 'ms';
+    el.classList.add('dead');
+  });
+  navigator.vibrate?.(200);
+  setTimeout(() => {
+    $('final').textContent = score;
+    $('msg').textContent = beaten ? 'New high score!' : pick(['Better luck next time!', 'Nice try! One more?', 'You can beat it!']);
+    $('msg').className = beaten ? 'win' : '';
+    $('goal').textContent = `Best to beat: ${best}`;
+    $('goal').hidden = beaten || !best;
+    $('over').showModal();
+    // Full-screen shower. Inside the dialog so it draws above the dimmed backdrop.
+    if (beaten) confetti(150, $('over'), innerHeight, 1500);
+  }, 1000); // wave lasts up to 14 * 40 + 250 ms
+}
+
+function start() {
+  grid = idx.map(() => Array(SIZE).fill(0));
+  score = 0;
+  beaten = false;
+  deal();
+  paint();
+  paintTray();
+}
+
+$('again').onclick = () => { $('over').close(); start(); };
+start();
+
+// DEBUG MENU: delete this whole block to remove it.
+{
+  const bar = document.body.appendChild(document.createElement('div'));
+  bar.style.cssText = 'display:flex;gap:12px';
+  const add = (label, fn) => Object.assign(bar.appendChild(document.createElement('button')), {textContent: label, onclick: fn});
+  add('Combo', () => { popup('Combo ×3  +93'); confetti(90); });
+  const lose = () => {
+    // Fill gaps in a checker pattern so the grey wave has blocks to show, even on an empty board.
+    grid.forEach((row, r) => row.forEach((v, c) => row[c] = v || ((r + c) % 2 ? pick(COLORS) : 0)));
+    paint();
+    gameOver();
+  };
+  add('Lose', lose);
+  add('Record', () => { beaten = true; lose(); }); // losing dialog as if the high score fell
+}
+</script>
