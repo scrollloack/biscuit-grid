@@ -11,6 +11,9 @@ It was made because ad-heavy puzzle games keep interrupting play. This one insta
 - Three pieces at a time, 37 shapes
 - Extra points for clearing several lines in one move
 - Best score saved on the device
+- Game in progress saved after every move
+- Start page with the best score and a sound toggle
+- Sounds made by the browser: no audio files
 - Works offline after the first visit
 - Plain HTML, CSS and JavaScript: no build step, no dependencies
 

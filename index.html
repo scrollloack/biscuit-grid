@@ -19,7 +19,7 @@ header { width: var(--board); margin-bottom: 40px; /* room for the score pop-up 
 header b { font-size: 36px; margin-left: 8px; }
 header .best { font-size: 16px; }
 header .best b { font-size: 24px; }
-#mute { justify-self: end; padding: 0 8px; background: none; color: inherit; font-size: 24px; }
+#home { justify-self: end; padding: 0 8px; background: none; color: inherit; font-size: 28px; }
 .confetti { position: fixed; top: -16px; width: 10px; height: 14px; z-index: 2; pointer-events: none; }
 .popup { position: fixed; left: 50%; z-index: 2; pointer-events: none; white-space: nowrap; font-size: 30px; line-height: 36px; font-weight: 800; }
 #board {
@@ -46,14 +46,31 @@ dialog p { margin: 0 0 16px; }
 dialog #final { display: block; font-size: 48px; }
 dialog #msg.win { color: #e4572e; font-size: 24px; }
 dialog #goal { font-size: 16px; opacity: .7; }
+#menu { width: 100%; height: 100%; max-width: none; max-height: none; background: var(--bg); }
+#menu[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+#menu h1 { margin: 0; font-size: 44px; }
+#menu p { margin: 0; text-align: center; }
+#menuBest { display: block; font-size: 40px; }
+#play { min-width: 200px; min-height: 64px; margin: 16px 0; font-size: 26px; }
+#menu .quiet { min-width: 200px; background: none; color: inherit; box-shadow: inset 0 0 0 2px var(--ink); }
+#exitHint { max-width: 80vw; font-size: 16px; opacity: .7; }
 @keyframes pop { from { transform: scale(.5); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 </style>
 <body>
-<header><div class="best">Best<b id="best">0</b></div><div>Score<b id="score">0</b></div><button id="mute"></button></header>
+<header><div class="best">Best<b id="best">0</b></div><div>Score<b id="score">0</b></div><button id="home" aria-label="Menu">☰</button></header>
 <div id="board"></div>
 <div id="tray"></div>
 <dialog id="over"><div class="card"><h2>No more moves</h2><p>Score<b id="final"></b></p><p id="msg"></p><p id="goal"></p><button id="again">Play again</button></div></dialog>
+<dialog id="menu">
+  <img src="icon-192.png" width="144" height="144" alt="">
+  <h1>Blocks</h1>
+  <p>Best<b id="menuBest">0</b></p>
+  <button id="play">Play</button>
+  <button id="sound" class="quiet"></button>
+  <button id="exit" class="quiet">Exit</button>
+  <p id="exitHint" hidden>The game cannot close itself here. Press Home or swipe it away.</p>
+</dialog>
 <script>
 const SIZE = 8;
 const COLORS = ['#e4572e', '#f3a712', '#3fa34d', '#2e86ab', '#8e5bd0', '#d1478c'];
@@ -105,17 +122,17 @@ const sfx = {
   lose: () => [392, 330, 262, 196].forEach((f, k) => tone(f, k * .16, .3, 'triangle')),
   record: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, k) => tone(f, k * .1, .22)),
 };
-function showMute() {
-  $('mute').textContent = muted ? '🔇' : '🔊';
-  $('mute').setAttribute('aria-label', muted ? 'Sound is off. Turn on' : 'Sound is on. Turn off');
+function showSound() {
+  $('sound').textContent = muted ? 'Sound: Off' : 'Sound: On';
+  $('sound').setAttribute('aria-pressed', !muted);
 }
-$('mute').onclick = () => {
+$('sound').onclick = () => {
   muted = !muted;
   store.set('blocks-muted', muted ? '1' : '0');
-  showMute();
+  showSound();
   tone(660, 0, .1); // confirms sound is back on; silent when muted
 };
-showMute();
+showSound();
 
 // Default: a short burst that lands just above the board frame. spread = longest start delay in ms.
 function confetti(n, parent = document.body, fall = boardEl.getBoundingClientRect().top - 12, spread = 200) {
@@ -231,6 +248,7 @@ function drop(i, r0, c0) {
   }
   tray[i] = null;
   if (!tray.some(Boolean)) deal();
+  save();
   paint();
   paintTray();
   for (const [k, color] of cleared) cells[k].animate(
@@ -266,17 +284,44 @@ function gameOver() {
   }, 1000); // wave lasts up to 14 * 40 + 250 ms
 }
 
+// The game is saved after every move, so closing the app or pressing Exit loses nothing.
+const save = () => store.set('blocks-game', JSON.stringify({grid, tray, score, beaten}));
+function load() {
+  try {
+    const s = JSON.parse(store.get('blocks-game'));
+    if (s.grid.length !== SIZE || s.tray.length !== 3) return false;
+    ({grid, tray, score, beaten} = s);
+    return tray.some(p => p && fitsAnywhere(p.shape)); // a finished game is not resumed
+  } catch { return false; }
+}
+
 function start() {
   grid = idx.map(() => Array(SIZE).fill(0));
   score = 0;
   beaten = false;
   deal();
+  save();
   paint();
   paintTray();
 }
 
+// Start page. The game underneath keeps its state, so Play carries on where it stopped.
+function openMenu() {
+  $('menuBest').textContent = best;
+  $('play').textContent = score ? 'Continue' : 'Play';
+  $('exitHint').hidden = true;
+  $('menu').showModal();
+}
+$('home').onclick = openMenu;
+$('play').onclick = () => $('menu').close();
+$('exit').onclick = () => {
+  window.close(); // closes the installed app, or a tab with no history; other tabs ignore it
+  setTimeout(() => $('exitHint').hidden = false, 300);
+};
+
 $('again').onclick = () => { $('over').close(); start(); };
-start();
+if (load()) { paint(); paintTray(); } else start();
+openMenu();
 
 // Offline support. Skipped on localhost so edits show on refresh; open http://127.0.0.1:8000 to test it locally.
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js');
