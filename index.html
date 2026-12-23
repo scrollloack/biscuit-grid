@@ -19,6 +19,7 @@ header { width: var(--board); margin-bottom: 40px; /* room for the score pop-up 
 header b { font-size: 36px; margin-left: 8px; }
 header .best { font-size: 16px; }
 header .best b { font-size: 24px; }
+#mute { justify-self: end; padding: 0 8px; background: none; color: inherit; font-size: 24px; }
 .confetti { position: fixed; top: -16px; width: 10px; height: 14px; z-index: 2; pointer-events: none; }
 .popup { position: fixed; left: 50%; z-index: 2; pointer-events: none; white-space: nowrap; font-size: 30px; line-height: 36px; font-weight: 800; }
 #board {
@@ -49,7 +50,7 @@ dialog #goal { font-size: 16px; opacity: .7; }
 @keyframes fade { from { opacity: 0; } }
 </style>
 <body>
-<header><div class="best">Best<b id="best">0</b></div><div>Score<b id="score">0</b></div></header>
+<header><div class="best">Best<b id="best">0</b></div><div>Score<b id="score">0</b></div><button id="mute"></button></header>
 <div id="board"></div>
 <div id="tray"></div>
 <dialog id="over"><div class="card"><h2>No more moves</h2><p>Score<b id="final"></b></p><p id="msg"></p><p id="goal"></p><button id="again">Play again</button></div></dialog>
@@ -81,6 +82,40 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
 let best = +store.get('blocks-best') || 0, beaten; // beaten: old record already passed this game
+
+// Sounds are synthesised here, so there are no audio files to load, cache or license.
+let audio, muted = store.get('blocks-muted') === '1';
+function tone(freq, at = 0, len = .12, type = 'sine', vol = .2) {
+  if (muted) return;
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') audio.resume(); // browsers pause audio until the first touch
+  const t = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(.001, t + len);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + len);
+}
+const NOTES = [523, 659, 784, 1047, 1319, 1568, 2093]; // C major chord climbing from C5, in Hz
+const sfx = {
+  place: () => tone(220, 0, .08, 'triangle', .3),
+  clear: lines => NOTES.slice(0, lines + 1).forEach((f, k) => tone(f, k * .07, .2)), // more lines, longer run
+  lose: () => [392, 330, 262, 196].forEach((f, k) => tone(f, k * .16, .3, 'triangle')),
+  record: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, k) => tone(f, k * .1, .22)),
+};
+function showMute() {
+  $('mute').textContent = muted ? '🔇' : '🔊';
+  $('mute').setAttribute('aria-label', muted ? 'Sound is off. Turn on' : 'Sound is on. Turn off');
+}
+$('mute').onclick = () => {
+  muted = !muted;
+  store.set('blocks-muted', muted ? '1' : '0');
+  showMute();
+  tone(660, 0, .1); // confirms sound is back on; silent when muted
+};
+showMute();
 
 // Default: a short burst that lands just above the board frame. spread = longest start delay in ms.
 function confetti(n, parent = document.body, fall = boardEl.getBoundingClientRect().top - 12, spread = 200) {
@@ -202,6 +237,8 @@ function drop(i, r0, c0) {
     [{background: color, transform: 'scale(1)'}, {background: color, transform: 'scale(0)'}],
     {duration: 300, easing: 'ease-in'});
   navigator.vibrate?.(lines ? [20, 30, 40] : 10);
+  sfx.place();
+  if (lines) sfx.clear(lines);
   if (!tray.some(q => q && fitsAnywhere(q.shape))) gameOver();
 }
 
@@ -213,6 +250,7 @@ function gameOver() {
     el.classList.add('dead');
   });
   navigator.vibrate?.(200);
+  sfx.lose();
   setTimeout(() => {
     $('final').textContent = score;
     $('msg').textContent = beaten ? 'New high score!' : pick(['Better luck next time!', 'Nice try! One more?', 'You can beat it!']);
@@ -221,7 +259,10 @@ function gameOver() {
     $('goal').hidden = beaten || !best;
     $('over').showModal();
     // Full-screen shower. Inside the dialog so it draws above the dimmed backdrop.
-    if (beaten) confetti(150, $('over'), innerHeight, 1500);
+    if (beaten) {
+      confetti(150, $('over'), innerHeight, 1500);
+      sfx.record();
+    }
   }, 1000); // wave lasts up to 14 * 40 + 250 ms
 }
 
@@ -245,7 +286,7 @@ if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator
   const bar = document.body.appendChild(document.createElement('div'));
   bar.style.cssText = 'display:flex;gap:12px';
   const add = (label, fn) => Object.assign(bar.appendChild(document.createElement('button')), {textContent: label, onclick: fn});
-  add('Combo', () => { popup('Combo ×3  +93'); confetti(90); });
+  add('Combo', () => { popup('Combo ×3  +93'); confetti(90); sfx.clear(3); });
   const lose = () => {
     // Fill gaps in a checker pattern so the grey wave has blocks to show, even on an empty board.
     grid.forEach((row, r) => row.forEach((v, c) => row[c] = v || ((r + c) % 2 ? pick(COLORS) : 0)));

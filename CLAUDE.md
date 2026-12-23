@@ -20,6 +20,7 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 | Shapes, dealing, scoring, line clears | `BASE`, `deal`, `drop` |
 | Dragging | `drag` |
 | Confetti, score pop-up, losing sequence | `confetti`, `popup`, `gameOver` |
+| Sounds and the mute button | `tone`, `sfx`, `showMute`; mute is stored under key `blocks-muted` |
 | Best score storage | `store`, key `blocks-best` |
 | Debug buttons | The `// DEBUG MENU` block at the end. Delete the block to remove them |
 
