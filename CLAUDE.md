@@ -22,7 +22,7 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 | Dragging | `drag` |
 | Confetti, score pop-up, losing sequence | `confetti`, `popup`, `gameOver` |
 | Start page | `<dialog id="menu">`, `openMenu` |
-| Sounds and the sound toggle | `note`, `tone`, `crack`, `sfx`, `showSound`; the choice is stored under key `blocks-muted` |
+| Sounds and the sound toggle | `note`, `tone`, `crack`, `snapBells`, `sfx`, `showSound`; the choice is stored under key `blocks-muted` |
 | Background music | `CHORDS`, `PATTERN`, `musicTick`, `setMusic`; the choice is stored under key `blocks-music` |
 | Saved game | `save`, `load`, key `blocks-game` |
 | Best score storage | `store`, key `blocks-best` |

@@ -145,14 +145,15 @@ document.documentElement.dataset.look = look; // set before the first paint, so 
 
 // Sounds are synthesised here, so there are no audio files to load, cache or license.
 let audio, muted = store.get('blocks-muted') === '1';
-function note(freq, at = 0, len = .12, type = 'sine', vol = .2) {
+function note(freq, at = 0, len = .12, type = 'sine', vol = .2, to = freq, attack = .015) { // `to` slides the pitch
   audio ??= new AudioContext();
   if (audio.state === 'suspended') audio.resume(); // browsers pause audio until the first touch
   const t = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
   osc.type = type;
-  osc.frequency.value = freq;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + len);
   gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(vol, t + .015); // short fade-in: a note that starts at full volume clicks
+  gain.gain.linearRampToValueAtTime(vol, t + attack); // short fade-in: a note that starts at full volume clicks
   gain.gain.exponentialRampToValueAtTime(.001, t + len);
   osc.connect(gain).connect(audio.destination);
   osc.start(t);
@@ -161,27 +162,38 @@ function note(freq, at = 0, len = .12, type = 'sine', vol = .2) {
 const tone = (...args) => muted || note(...args); // sound effects only; music ignores the Sound toggle
 
 // A short burst of filtered noise: the snap of a biscuit. Higher freq sounds thinner and crisper.
-function crack(at = 0, len = .06, freq = 2500, vol = .5) {
+function crack(at = 0, len = .06, freq = 2500, vol = .5, type = 'bandpass', curve = 3) {
   if (muted) return;
   audio ??= new AudioContext();
   if (audio.state === 'suspended') audio.resume();
   const n = Math.ceil(audio.sampleRate * len), buffer = audio.createBuffer(1, n, audio.sampleRate), data = buffer.getChannelData(0);
-  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; // loud at once, then dies fast
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n) ** curve; // loud at once, then dies fast
   const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
   src.buffer = buffer;
-  filter.type = 'bandpass';
+  filter.type = type;
   filter.frequency.value = freq;
   gain.gain.value = vol;
   src.connect(filter).connect(gain).connect(audio.destination);
   src.start(audio.currentTime + at);
 }
 
-const NOTES = [523, 659, 784, 1047, 1319, 1568, 2093]; // C major chord climbing from C5, in Hz
+const NOTES = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136]; // C major chord climbing from C5, in Hz
+
+// Clearing lines in the biscuit look: one strong snap, then a small bell per line, climbing.
+function snapBells(lines) {
+  crack(0, .035, 1100, .5, 'highpass', 4);        // the break itself
+  crack(0, .006, 5000, .35, 'bandpass', 1);       // sharp click at the front
+  tone(1700, 0, .035, 'triangle', .3, 280, .004); // falling "tk" that gives it weight
+  NOTES.slice(3, 3 + lines).forEach((f, k) => {
+    tone(f, .04 + k * .075, .35, 'sine', .16, f, .004);
+    tone(f * 2.76, .04 + k * .075, .12, 'sine', .05, f * 2.76, .004); // overtone that makes it bell-like
+  });
+}
 const sfx = {
-  // Biscuit look: a dull tap, then a run of snaps. Plain look: a tock, then a rising chime.
+  // Biscuit look: a dull tap, then a snap with bells. Plain look: a tock, then a rising chime.
   place: () => look === 'biscuit' ? crack(0, .035, 500, .6) : tone(220, 0, .08, 'triangle', .3),
   clear: lines => look === 'biscuit'
-    ? idx.slice(0, lines * 3).forEach(k => crack(k * .045 + Math.random() * .02, .04 + Math.random() * .05, 1800 + Math.random() * 2600))
+    ? snapBells(lines)
     : NOTES.slice(0, lines + 1).forEach((f, k) => tone(f, k * .07, .2)), // more lines, longer run
   lose: () => [392, 330, 262, 196].forEach((f, k) => tone(f, k * .16, .3, 'triangle')),
   record: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, k) => tone(f, k * .1, .22)),
