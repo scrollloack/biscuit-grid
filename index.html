@@ -3,16 +3,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6efe4">
-<title>Blocks</title>
+<title>Biscuit Grid</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <style>
-:root { --board: min(94vw, 56vh, 480px); --cell: calc(var(--board) / 8); --bg: #f6efe4; --ink: #3b2f2f; --well: #e3d7c3; }
+:root { --board: min(94vw, 56vh, 480px); --cell: calc(var(--board) / 8); --bg: #f6efe4; }
+/* Two looks, switched by data-look on <html>. Each sets the same variables; rules that differ are grouped further down. */
+[data-look="plain"] {
+  --ink: #3b2f2f; --well: #e3d7c3; --line: var(--bg); --accent: #e4572e;
+  --page: var(--bg); --frame: 0 0 0 6px var(--well);
+}
+[data-look="biscuit"] { /* a parchment-lined steel tray on a gingham cloth */
+  --ink: #4b2e1a; --well: #f3e6cd; --line: #dccaa6; --accent: #c9472f;
+  --page: repeating-linear-gradient(0deg, rgba(214, 96, 77, .09) 0 24px, transparent 24px 48px),
+          repeating-linear-gradient(90deg, rgba(214, 96, 77, .09) 0 24px, transparent 24px 48px), var(--bg);
+  --frame: 0 0 0 7px #b9c0c5, 0 0 0 9px #8f979d, 0 6px 14px rgba(75, 46, 26, .25);
+}
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   display: flex; flex-direction: column; align-items: center; justify-content: space-evenly;
-  background: var(--bg); color: var(--ink); font: 600 20px system-ui, sans-serif;
+  background: var(--page); color: var(--ink); font: 600 20px system-ui, sans-serif;
   touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none;
 }
 header { width: var(--board); margin-bottom: 40px; /* room for the score pop-up */ display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; }
@@ -24,16 +35,38 @@ header .best b { font-size: 24px; }
 .popup { position: fixed; left: 50%; z-index: 2; pointer-events: none; white-space: nowrap; font-size: 30px; line-height: 36px; font-weight: 800; }
 #board {
   width: var(--board); height: var(--board); display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
-  background: var(--well); border-radius: 8px; box-shadow: 0 0 0 6px var(--well);
+  background: var(--well); border-radius: 8px; box-shadow: var(--frame);
 }
-#board div { border-radius: 18%; box-shadow: inset 0 0 0 1.5px var(--bg); }
-#board .full, .piece i { box-shadow: inset 0 0 0 1.5px var(--bg), inset 0 -4px 0 rgba(0, 0, 0, .18); }
+#board div { position: relative; border-radius: 18%; box-shadow: inset 0 0 0 1.5px var(--line); }
+/* A block. --k is its colour, set from the script; each look decides how to draw it. */
+#board .full, .piece i { position: relative; border-radius: 18%; background: var(--k); box-shadow: inset 0 0 0 1.5px var(--line), inset 0 -4px 0 rgba(0, 0, 0, .18); }
+#board .gone { position: absolute; inset: 0; } /* copy of a cleared block, shrinking away */
 #board .ghost { opacity: .45; }
-#board .dead { background: #a39a8c !important; transform: scale(.86); transition: background .25s, transform .25s; }
+#board .dead { transform: scale(.86); transition: background-color .25s, filter .25s, transform .25s; }
+[data-look="plain"] #board .dead { --k: #a39a8c !important; } /* a lost board goes grey */
+
+/* Biscuit look: an iced sugar cookie. Icing in colour --k covers the top, with a golden rim and a few sprinkles. */
+[data-look="biscuit"] #board .full, [data-look="biscuit"] .piece i {
+  border: 2px solid transparent; background-clip: padding-box; /* a real gap between biscuits */
+  border-radius: 26%;
+  background-image: radial-gradient(circle at 35% 30%, #f0cd92, #d9a05b 70%);
+  box-shadow: inset 0 0 0 2px #a8682c, inset 0 -4px 0 rgba(110, 62, 20, .3); /* baked edge, darker underside */
+}
+[data-look="biscuit"] #board .full::after, [data-look="biscuit"] .piece i::after {
+  content: ''; position: absolute; inset: 13%; border-radius: 28%; background-color: var(--k);
+  background-image: /* five sprinkles */
+    radial-gradient(circle at 28% 34%, #fff 0 5%, transparent 6%), radial-gradient(circle at 68% 28%, #ffe27a 0 5%, transparent 6%),
+    radial-gradient(circle at 58% 70%, #fff 0 5%, transparent 6%), radial-gradient(circle at 26% 72%, #9ad0ff 0 5%, transparent 6%),
+    radial-gradient(circle at 78% 60%, #ff9fb5 0 5%, transparent 6%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .45), inset 0 -3px 0 rgba(0, 0, 0, .16); /* glossy top, shaded bottom */
+}
+[data-look="biscuit"] #board .ghost { opacity: .6; }
+[data-look="biscuit"] #board .dead { filter: brightness(.45) saturate(.7); } /* a lost board burns */
+[data-look="biscuit"] h1, [data-look="biscuit"] h2 { font-family: Georgia, 'Times New Roman', serif; }
+
 #tray { display: grid; grid-template-columns: repeat(3, 1fr); width: var(--board); height: calc(var(--cell) * 3); }
 #tray > div { display: grid; place-items: center; }
 .piece { --c: calc(var(--cell) * .5); display: grid; grid-auto-rows: var(--c); grid-auto-columns: var(--c); }
-.piece i { border-radius: 18%; }
 .piece.stuck { opacity: .35; }
 .piece.drag { --c: var(--cell); position: fixed; z-index: 1; pointer-events: none; opacity: .9; }
 button { font: inherit; min-height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); }
@@ -44,15 +77,16 @@ dialog::backdrop { background: rgba(59, 47, 47, .5); animation: fade .4s; }
 dialog h2 { margin: 0 0 8px; }
 dialog p { margin: 0 0 16px; }
 dialog #final { display: block; font-size: 48px; }
-dialog #msg.win { color: #e4572e; font-size: 24px; }
+dialog #msg.win { color: var(--accent); font-size: 24px; }
 dialog #goal { font-size: 16px; opacity: .7; }
-#menu { width: 100%; height: 100%; max-width: none; max-height: none; background: var(--bg); }
-#menu[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+#menu { width: 100%; height: 100%; max-width: none; max-height: none; background: var(--page); overflow-y: auto; }
+#menu[open] { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px 0; }
+#menu img { border-radius: 22%; box-shadow: 0 4px 10px rgba(75, 46, 26, .2); }
 #menu h1 { margin: 0; font-size: 44px; }
 #menu p { margin: 0; text-align: center; }
 #menuBest { display: block; font-size: 40px; }
-#play { min-width: 200px; min-height: 64px; margin: 16px 0; font-size: 26px; }
-#menu .quiet { min-width: 200px; background: none; color: inherit; box-shadow: inset 0 0 0 2px var(--ink); }
+#play { min-width: 200px; min-height: 64px; margin: 8px 0; font-size: 26px; }
+#menu .quiet { min-width: 200px; background: var(--bg); color: inherit; box-shadow: inset 0 0 0 2px var(--ink); }
 #exitHint { max-width: 80vw; font-size: 16px; opacity: .7; }
 @keyframes pop { from { transform: scale(.5); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
@@ -63,17 +97,23 @@ dialog #goal { font-size: 16px; opacity: .7; }
 <div id="tray"></div>
 <dialog id="over"><div class="card"><h2>No more moves</h2><p>Score<b id="final"></b></p><p id="msg"></p><p id="goal"></p><button id="again">Play again</button></div></dialog>
 <dialog id="menu">
-  <img src="icon-192.png" width="144" height="144" alt="">
-  <h1>Blocks</h1>
+  <img src="icon-192.png" width="120" height="120" alt="">
+  <h1>Biscuit Grid</h1>
   <p>Best<b id="menuBest">0</b></p>
   <button id="play">Play</button>
+  <button id="look" class="quiet"></button>
   <button id="sound" class="quiet"></button>
+  <button id="music" class="quiet"></button>
   <button id="exit" class="quiet">Exit</button>
   <p id="exitHint" hidden>The game cannot close itself here. Press Home or swipe it away.</p>
 </dialog>
 <script>
 const SIZE = 8;
-const COLORS = ['#e4572e', '#f3a712', '#3fa34d', '#2e86ab', '#8e5bd0', '#d1478c'];
+// A block stores a colour number, 1 to 6. Each look has its own six colours for those numbers.
+const PALETTES = {
+  plain: ['#e4572e', '#f3a712', '#3fa34d', '#2e86ab', '#8e5bd0', '#d1478c'],
+  biscuit: ['#ee6f8e', '#6b4028', '#7fc27a', '#f6cf45', '#6f86e0', '#fff6e6'], // icing: strawberry, chocolate, pistachio, lemon, blueberry, vanilla
+};
 const BASE = ['x', 'xx', 'xxx', 'xxxx', 'xxxxx', 'xx/xx', 'xxx/xxx', 'xxx/xxx/xxx',
   'xx/x.', 'xxx/x../x..', 'xxx/.x.', 'xx./.xx', '.xx/xx.', 'x../xxx', '..x/xxx'];
 
@@ -92,33 +132,57 @@ const boardEl = $('board'), trayEl = $('tray');
 const cells = Array.from({length: SIZE * SIZE}, () => boardEl.appendChild(document.createElement('div')));
 const idx = [...Array(SIZE).keys()];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-let grid, tray, score; // grid holds 0 or a colour string
+const anyColor = () => 1 + Math.floor(Math.random() * 6);
+let grid, tray, score; // grid holds 0 or a colour number
 // Storage throws in sandboxed viewers and some private modes; the game must still run without it.
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
 let best = +store.get('blocks-best') || 0, beaten; // beaten: old record already passed this game
+let look = store.get('blocks-look') === 'plain' ? 'plain' : 'biscuit';
+document.documentElement.dataset.look = look; // set before the first paint, so the page never flashes unstyled
 
 // Sounds are synthesised here, so there are no audio files to load, cache or license.
 let audio, muted = store.get('blocks-muted') === '1';
-function tone(freq, at = 0, len = .12, type = 'sine', vol = .2) {
-  if (muted) return;
+function note(freq, at = 0, len = .12, type = 'sine', vol = .2) {
   audio ??= new AudioContext();
   if (audio.state === 'suspended') audio.resume(); // browsers pause audio until the first touch
   const t = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
   osc.type = type;
   osc.frequency.value = freq;
-  gain.gain.setValueAtTime(vol, t);
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(vol, t + .015); // short fade-in: a note that starts at full volume clicks
   gain.gain.exponentialRampToValueAtTime(.001, t + len);
   osc.connect(gain).connect(audio.destination);
   osc.start(t);
   osc.stop(t + len);
 }
+const tone = (...args) => muted || note(...args); // sound effects only; music ignores the Sound toggle
+
+// A short burst of filtered noise: the snap of a biscuit. Higher freq sounds thinner and crisper.
+function crack(at = 0, len = .06, freq = 2500, vol = .5) {
+  if (muted) return;
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') audio.resume();
+  const n = Math.ceil(audio.sampleRate * len), buffer = audio.createBuffer(1, n, audio.sampleRate), data = buffer.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; // loud at once, then dies fast
+  const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+  src.buffer = buffer;
+  filter.type = 'bandpass';
+  filter.frequency.value = freq;
+  gain.gain.value = vol;
+  src.connect(filter).connect(gain).connect(audio.destination);
+  src.start(audio.currentTime + at);
+}
+
 const NOTES = [523, 659, 784, 1047, 1319, 1568, 2093]; // C major chord climbing from C5, in Hz
 const sfx = {
-  place: () => tone(220, 0, .08, 'triangle', .3),
-  clear: lines => NOTES.slice(0, lines + 1).forEach((f, k) => tone(f, k * .07, .2)), // more lines, longer run
+  // Biscuit look: a dull tap, then a run of snaps. Plain look: a tock, then a rising chime.
+  place: () => look === 'biscuit' ? crack(0, .035, 500, .6) : tone(220, 0, .08, 'triangle', .3),
+  clear: lines => look === 'biscuit'
+    ? idx.slice(0, lines * 3).forEach(k => crack(k * .045 + Math.random() * .02, .04 + Math.random() * .05, 1800 + Math.random() * 2600))
+    : NOTES.slice(0, lines + 1).forEach((f, k) => tone(f, k * .07, .2)), // more lines, longer run
   lose: () => [392, 330, 262, 196].forEach((f, k) => tone(f, k * .16, .3, 'triangle')),
   record: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, k) => tone(f, k * .1, .22)),
 };
@@ -134,12 +198,50 @@ $('sound').onclick = () => {
 };
 showSound();
 
+// Background music, generated like the sound effects: a slow four-chord loop of soft notes.
+const CHORDS = [[262, 330, 392, 494], [220, 262, 330, 392], [175, 220, 262, 330], [196, 247, 294, 392]]; // C, A minor, F, G in Hz
+const PATTERN = [0, 1, 2, 3, 2, 1, 2, 1]; // which chord note plays on each step of a bar
+const STEP = .36; // seconds per step
+let music = store.get('blocks-music') !== '0', musicTimer = 0, step = 0, nextTime = 0;
+function musicTick() {
+  if (nextTime < audio.currentTime) nextTime = audio.currentTime + .05; // fell behind (timer was paused): skip ahead, do not burst
+  while (nextTime < audio.currentTime + .5) { // schedule half a second ahead so timer jitter is not heard
+    const chord = CHORDS[Math.floor(step / 8) % CHORDS.length], k = step % 8, at = nextTime - audio.currentTime;
+    note(chord[PATTERN[k]], at, .9, 'sine', .05);
+    if (k === 0) note(chord[0] / 2, at, 2.6, 'sine', .07); // bass note once a bar
+    if (k % 4 === 0) note(pick(chord) * 2, at, 1.4, 'sine', .035); // random high chord note, so bars do not repeat exactly
+    step++;
+    nextTime += STEP;
+  }
+}
+function setMusic(on) {
+  if (!on) { clearInterval(musicTimer); musicTimer = 0; return; }
+  if (musicTimer) return;
+  audio ??= new AudioContext();
+  audio.resume();
+  nextTime = audio.currentTime + .1;
+  musicTimer = setInterval(musicTick, 200);
+}
+function showMusic() {
+  $('music').textContent = music ? 'Music: On' : 'Music: Off';
+  $('music').setAttribute('aria-pressed', music);
+}
+$('music').onclick = () => {
+  music = !music;
+  store.set('blocks-music', music ? '1' : '0');
+  showMusic();
+  setMusic(music);
+};
+showMusic();
+// No music while the game is in the background. `audio` exists only after a first touch.
+document.addEventListener('visibilitychange', () => audio && setMusic(music && !document.hidden));
+
 // Default: a short burst that lands just above the board frame. spread = longest start delay in ms.
 function confetti(n, parent = document.body, fall = boardEl.getBoundingClientRect().top - 12, spread = 200) {
   for (let k = 0; k < n; k++) {
     const el = parent.appendChild(document.createElement('i'));
     el.className = 'confetti';
-    el.style.cssText = `left:${Math.random() * 100}vw;background:${pick(COLORS)}`;
+    el.style.cssText = `left:${Math.random() * 100}vw;background:${pick(PALETTES[look])}`;
     el.animate([
       {transform: 'translate(0, 0) rotate(0deg)'},
       {opacity: 1, offset: .7},
@@ -167,22 +269,20 @@ const fits = (shape, r0, c0) => shape.every(([r, c]) => grid[r0 + r]?.[c0 + c] =
 const fitsAnywhere = shape => idx.some(r => idx.some(c => fits(shape, r, c)));
 
 function deal() {
-  tray = idx.slice(0, 3).map(() => ({shape: pick(SHAPES), color: pick(COLORS)}));
+  tray = idx.slice(0, 3).map(() => ({shape: pick(SHAPES), color: anyColor()}));
   // Never deal a dead hand: if none of the three fit, swap in a shape that does.
   if (!tray.some(p => fitsAnywhere(p.shape))) tray[0].shape = pick(SHAPES.filter(fitsAnywhere));
 }
 
+// Draws colour number n on an element as a block of the current look; 0 empties it.
+function setBlock(el, n, extra = '') {
+  el.className = n ? 'full' + extra : '';
+  el.style.setProperty('--k', n ? PALETTES[look][n - 1] : '');
+}
+
 function paint(ghost) {
-  grid.forEach((row, r) => row.forEach((v, c) => {
-    const el = cells[r * SIZE + c];
-    el.style.background = v || '';
-    el.className = v ? 'full' : '';
-  }));
-  if (ghost) for (const [r, c] of ghost.shape) {
-    const el = cells[(ghost.r + r) * SIZE + ghost.c + c];
-    el.style.background = ghost.color;
-    el.className = 'full ghost';
-  }
+  grid.forEach((row, r) => row.forEach((v, c) => setBlock(cells[r * SIZE + c], v)));
+  if (ghost) for (const [r, c] of ghost.shape) setBlock(cells[(ghost.r + r) * SIZE + ghost.c + c], ghost.color, ' ghost');
   $('score').textContent = score;
   $('best').textContent = best;
 }
@@ -194,7 +294,7 @@ function paintTray() {
     const el = slot.appendChild(document.createElement('div'));
     el.className = 'piece' + (fitsAnywhere(p.shape) ? '' : ' stuck');
     for (const [r, c] of p.shape)
-      el.appendChild(document.createElement('i')).style.cssText = `grid-area:${r + 1}/${c + 1};background:${p.color}`;
+      el.appendChild(document.createElement('i')).style.cssText = `grid-area:${r + 1}/${c + 1};--k:${PALETTES[look][p.color - 1]}`;
     slot.onpointerdown = e => drag(e, el, i);
     return slot;
   }));
@@ -231,7 +331,7 @@ function drop(i, r0, c0) {
   const p = tray[i];
   for (const [r, c] of p.shape) grid[r0 + r][c0 + c] = p.color;
   const rows = idx.filter(r => grid[r].every(Boolean)), cols = idx.filter(c => grid.every(row => row[c]));
-  const cleared = new Map(); // cell index -> colour, kept for the pop animation
+  const cleared = new Map(); // cell index -> colour number, kept for the shrink animation
   for (const r of rows) for (const c of idx) cleared.set(r * SIZE + c, grid[r][c]);
   for (const c of cols) for (const r of idx) cleared.set(r * SIZE + c, grid[r][c]);
   for (const k of cleared.keys()) grid[Math.floor(k / SIZE)][k % SIZE] = 0;
@@ -251,16 +351,20 @@ function drop(i, r0, c0) {
   save();
   paint();
   paintTray();
-  for (const [k, color] of cleared) cells[k].animate(
-    [{background: color, transform: 'scale(1)'}, {background: color, transform: 'scale(0)'}],
-    {duration: 300, easing: 'ease-in'});
+  for (const [k, n] of cleared) {
+    // A copy of the block shrinks away on top of the emptied cell, so a repaint during the next drag cannot cut it short.
+    const fx = cells[k].appendChild(document.createElement('i'));
+    setBlock(fx, n, ' gone');
+    fx.animate([{transform: 'scale(1)'}, {transform: 'scale(0) rotate(25deg)'}], {duration: 300, easing: 'ease-in'})
+      .onfinish = () => fx.remove();
+  }
   navigator.vibrate?.(lines ? [20, 30, 40] : 10);
   sfx.place();
   if (lines) sfx.clear(lines);
   if (!tray.some(q => q && fitsAnywhere(q.shape))) gameOver();
 }
 
-// Blocks grey out in a diagonal wave from the top-left, then the dialog pops in.
+// Blocks go grey (plain look) or burn dark (biscuit look) in a diagonal wave from the top-left, then the dialog pops in.
 function gameOver() {
   cells.forEach((el, k) => {
     if (!el.className) return;
@@ -290,6 +394,8 @@ function load() {
   try {
     const s = JSON.parse(store.get('blocks-game'));
     if (s.grid.length !== SIZE || s.tray.length !== 3) return false;
+    // Saves from before the two looks stored colour strings; they cannot be redrawn, so they are dropped.
+    if (s.grid.flat().some(v => typeof v !== 'number') || s.tray.some(p => p && typeof p.color !== 'number')) return false;
     ({grid, tray, score, beaten} = s);
     return tray.some(p => p && fitsAnywhere(p.shape)); // a finished game is not resumed
   } catch { return false; }
@@ -313,7 +419,23 @@ function openMenu() {
   $('menu').showModal();
 }
 $('home').onclick = openMenu;
-$('play').onclick = () => $('menu').close();
+function showLook() {
+  document.documentElement.dataset.look = look;
+  $('look').textContent = look === 'biscuit' ? 'Look: Biscuit' : 'Look: Plain';
+}
+$('look').onclick = () => {
+  look = look === 'biscuit' ? 'plain' : 'biscuit';
+  store.set('blocks-look', look);
+  showLook();
+  paint(); // same board, redrawn in the other look
+  paintTray();
+  sfx.place(); // a taste of the new look's sound
+};
+showLook();
+$('play').onclick = () => {
+  $('menu').close();
+  setMusic(music); // browsers allow audio only after a touch, so music starts here
+};
 $('exit').onclick = () => {
   window.close(); // closes the installed app, or a tab with no history; other tabs ignore it
   setTimeout(() => $('exitHint').hidden = false, 300);
@@ -334,7 +456,7 @@ if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator
   add('Combo', () => { popup('Combo ×3  +93'); confetti(90); sfx.clear(3); });
   const lose = () => {
     // Fill gaps in a checker pattern so the grey wave has blocks to show, even on an empty board.
-    grid.forEach((row, r) => row.forEach((v, c) => row[c] = v || ((r + c) % 2 ? pick(COLORS) : 0)));
+    grid.forEach((row, r) => row.forEach((v, c) => row[c] = v || ((r + c) % 2 ? anyColor() : 0)));
     paint();
     gameOver();
   };

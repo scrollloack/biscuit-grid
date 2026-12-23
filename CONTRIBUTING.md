@@ -1,4 +1,4 @@
-# Contributing to Blocks
+# Contributing to Biscuit Grid
 
 Thanks for wanting to help. This is a small project, so the process is short.
 
@@ -7,8 +7,8 @@ Thanks for wanting to help. This is a small project, so the process is short.
 There is nothing to install or build.
 
 ```
-git clone https://github.com/scrollloack/block-game.git
-cd block-game
+git clone https://github.com/scrollloack/biscuit-grid.git
+cd biscuit-grid
 python -m http.server 8000
 ```
 

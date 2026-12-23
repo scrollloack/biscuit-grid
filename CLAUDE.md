@@ -1,4 +1,4 @@
-# Blocks
+# Biscuit Grid
 
 Ad-free block puzzle game for the browser. It installs on Android from Chrome and plays offline. Plain HTML, CSS and JavaScript: no build step, no dependencies.
 
@@ -16,12 +16,14 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 
 | To change | Edit |
 |---|---|
-| Look and layout | `<style>` |
+| Layout | `<style>` |
+| The two looks (biscuit, plain) | `[data-look]` rules in `<style>`, `PALETTES`, `setBlock`, `showLook`; the choice is stored under key `blocks-look` |
 | Shapes, dealing, scoring, line clears | `BASE`, `deal`, `drop` |
 | Dragging | `drag` |
 | Confetti, score pop-up, losing sequence | `confetti`, `popup`, `gameOver` |
 | Start page | `<dialog id="menu">`, `openMenu` |
-| Sounds and the sound toggle | `tone`, `sfx`, `showSound`; the choice is stored under key `blocks-muted` |
+| Sounds and the sound toggle | `note`, `tone`, `crack`, `sfx`, `showSound`; the choice is stored under key `blocks-muted` |
+| Background music | `CHORDS`, `PATTERN`, `musicTick`, `setMusic`; the choice is stored under key `blocks-music` |
 | Saved game | `save`, `load`, key `blocks-game` |
 | Best score storage | `store`, key `blocks-best` |
 | Debug buttons | The `// DEBUG MENU` block at the end. Delete the block to remove them |
@@ -32,4 +34,5 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 - A new file the game loads must be added to `FILES` in `sw.js`, or it is missing offline.
 - No ads, no dependencies, no network calls after the first load.
 - Original work: do not copy the name, art, sounds or look of an existing game.
+- Storage keys and the cache name keep the old `blocks` prefix on purpose: renaming them wipes saved scores.
 - Not hosted yet. Do not turn on GitHub Pages or other hosting unless the owner asks.

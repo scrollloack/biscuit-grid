@@ -1,7 +1,7 @@
 {
-  "name": "Blocks",
-  "short_name": "Blocks",
-  "description": "Ad-free block puzzle. Works offline.",
+  "name": "Biscuit Grid",
+  "short_name": "Biscuit Grid",
+  "description": "Ad-free biscuit block puzzle. Works offline.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

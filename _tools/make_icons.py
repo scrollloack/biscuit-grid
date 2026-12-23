@@ -3,29 +3,54 @@
     python _tools/make_icons.py
 
 Writes icon-192.png and icon-512.png next to index.html.
+The picture is a 3x3 corner of the game in its biscuit look: iced sugar cookies on parchment.
 """
 import struct
 import zlib
 from pathlib import Path
 
-BG, WELL = (0xF6, 0xEF, 0xE4), (0xE3, 0xD7, 0xC3)
-ORANGE, BLUE, GREEN = (0xE4, 0x57, 0x2E), (0x2E, 0x86, 0xAB), (0x3F, 0xA3, 0x4D)
-GRID = [[ORANGE, ORANGE, WELL], [BLUE, WELL, GREEN], [BLUE, BLUE, GREEN]]  # WELL = empty cell
+BG, PARCHMENT = (0xF6, 0xEF, 0xE4), (0xF3, 0xE6, 0xCD)
+BODY, EDGE = (0xDB, 0xA5, 0x60), (0xA8, 0x68, 0x2C)
+PINK, BLUE, GREEN = (0xEE, 0x6F, 0x8E), (0x6F, 0x86, 0xE0), (0x7F, 0xC2, 0x7A)  # icing
+GRID = [[PINK, PINK, None], [BLUE, None, GREEN], [BLUE, BLUE, GREEN]]  # None = empty cell
+
+
+def rounded(u, v, half, radius):
+    """Is the point (u, v) inside a rounded square centred on (.5, .5)?"""
+    dx, dy = max(abs(u - 0.5) - (half - radius), 0), max(abs(v - 0.5) - (half - radius), 0)
+    return dx * dx + dy * dy <= radius * radius
+
+
+def biscuit(u, v, icing):
+    """Colour at (u, v) inside one cell, both 0 to 1."""
+    if not rounded(u, v, 0.45, 0.12):
+        return PARCHMENT
+    if not rounded(u, v, 0.40, 0.09):
+        return EDGE
+    if rounded(u, v, 0.32, 0.10):
+        return icing
+    return BODY
 
 
 def icon(size):
     px = [[BG] * size for _ in range(size)]
-    # The picture fills the middle 56%: inside the 80% safe zone Android keeps when it masks an icon.
-    cell, start = size * 0.56 / 3, size * 0.22
-    gap = max(1, round(cell * 0.06))
-    for r, row in enumerate(GRID):
-        for c, color in enumerate(row):
-            x0, x1 = round(start + c * cell) + gap, round(start + (c + 1) * cell) - gap
-            y0, y1 = round(start + r * cell) + gap, round(start + (r + 1) * cell) - gap
-            shade = tuple(v * 82 // 100 for v in color)  # darker strip along the bottom of a block
-            for y in range(y0, y1):
-                bottom = color is not WELL and y >= y1 - (y1 - y0) // 8
-                px[y][x0:x1] = [shade if bottom else color] * (x1 - x0)
+    # The picture fills the middle 58%: inside the 80% safe zone Android keeps when it masks an icon.
+    start, span = size * 0.21, size * 0.58
+    cell = span / 3
+    for y in range(round(start), round(start + span)):
+        for x in range(round(start), round(start + span)):
+            r, c = min(2, int((y - start) / cell)), min(2, int((x - start) / cell))
+            icing = GRID[r][c]
+            if icing is None:
+                px[y][x] = PARCHMENT
+                continue
+            # Average 3x3 points inside the pixel, so curved edges come out smooth.
+            total = [0, 0, 0]
+            for sy in (1 / 6, 1 / 2, 5 / 6):
+                for sx in (1 / 6, 1 / 2, 5 / 6):
+                    color = biscuit((x + sx - start) / cell - c, (y + sy - start) / cell - r, icing)
+                    total = [t + v for t, v in zip(total, color)]
+            px[y][x] = tuple(t // 9 for t in total)
     raw = b"".join(b"\x00" + bytes(v for p in row for v in p) for row in px)
 
     def chunk(kind, data):
