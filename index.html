@@ -101,6 +101,7 @@ dialog #goal { font-size: 16px; opacity: .7; }
   <h1>Biscuit Grid</h1>
   <p>Best<b id="menuBest">0</b></p>
   <button id="play">Play</button>
+  <button id="new" class="quiet">New game</button>
   <button id="look" class="quiet"></button>
   <button id="sound" class="quiet"></button>
   <button id="music" class="quiet"></button>
@@ -280,10 +281,28 @@ function popup(text) {
 const fits = (shape, r0, c0) => shape.every(([r, c]) => grid[r0 + r]?.[c0 + c] === 0);
 const fitsAnywhere = shape => idx.some(r => idx.some(c => fits(shape, r, c)));
 
+// Puts a shape on the grid and empties every full line.
+function place(shape, r0, c0, color) {
+  for (const [r, c] of shape) grid[r0 + r][c0 + c] = color;
+  const rows = idx.filter(r => grid[r].every(Boolean)), cols = idx.filter(c => grid.every(row => row[c]));
+  const cleared = new Map(); // cell index -> colour number, kept for the shrink animation
+  for (const r of rows) for (const c of idx) cleared.set(r * SIZE + c, grid[r][c]);
+  for (const c of cols) for (const r of idx) cleared.set(r * SIZE + c, grid[r][c]);
+  for (const k of cleared.keys()) grid[Math.floor(k / SIZE)][k % SIZE] = 0;
+  return {lines: rows.length + cols.length, cleared};
+}
+
+// A hand can always be played out, left to right: each shape is picked to fit a trial board, then placed on it at a random spot.
+// A board always has an empty cell (full lines are cleared), so at least the single block fits.
 function deal() {
-  tray = idx.slice(0, 3).map(() => ({shape: pick(SHAPES), color: anyColor()}));
-  // Never deal a dead hand: if none of the three fit, swap in a shape that does.
-  if (!tray.some(p => fitsAnywhere(p.shape))) tray[0].shape = pick(SHAPES.filter(fitsAnywhere));
+  const real = grid;
+  grid = real.map(row => [...row]); // the trial board; `fits` and `place` work on `grid`
+  tray = idx.slice(0, 3).map(() => {
+    const shape = pick(SHAPES.filter(fitsAnywhere));
+    place(shape, ...pick(idx.flatMap(r => idx.filter(c => fits(shape, r, c)).map(c => [r, c]))), 1);
+    return {shape, color: anyColor()};
+  });
+  grid = real;
 }
 
 // Draws colour number n on an element as a block of the current look; 0 empties it.
@@ -341,13 +360,7 @@ function drag(e, el, i) {
 
 function drop(i, r0, c0) {
   const p = tray[i];
-  for (const [r, c] of p.shape) grid[r0 + r][c0 + c] = p.color;
-  const rows = idx.filter(r => grid[r].every(Boolean)), cols = idx.filter(c => grid.every(row => row[c]));
-  const cleared = new Map(); // cell index -> colour number, kept for the shrink animation
-  for (const r of rows) for (const c of idx) cleared.set(r * SIZE + c, grid[r][c]);
-  for (const c of cols) for (const r of idx) cleared.set(r * SIZE + c, grid[r][c]);
-  for (const k of cleared.keys()) grid[Math.floor(k / SIZE)][k % SIZE] = 0;
-  const lines = rows.length + cols.length;
+  const {lines, cleared} = place(p.shape, r0, c0, p.color);
   const gained = p.shape.length + 10 * lines * lines;
   score += gained;
   if (lines) popup(lines > 1 ? `Combo ×${lines}  +${gained}` : `+${gained}`);
@@ -427,6 +440,7 @@ function start() {
 function openMenu() {
   $('menuBest').textContent = best;
   $('play').textContent = score ? 'Continue' : 'Play';
+  $('new').hidden = !score; // nothing to restart before the first move
   $('exitHint').hidden = true;
   $('menu').showModal();
 }
@@ -448,12 +462,18 @@ $('play').onclick = () => {
   $('menu').close();
   setMusic(music); // browsers allow audio only after a touch, so music starts here
 };
+$('new').onclick = () => {
+  if (!confirm('Start a new game? This game will be lost.')) return;
+  start();
+  $('play').click();
+};
 $('exit').onclick = () => {
   window.close(); // closes the installed app, or a tab with no history; other tabs ignore it
   setTimeout(() => $('exitHint').hidden = false, 300);
 };
 
-$('again').onclick = () => { $('over').close(); start(); };
+$('again').onclick = () => $('over').close();
+$('over').onclose = start; // also when Esc or the phone's back gesture closes the dialog, so the board never stays dead
 if (load()) { paint(); paintTray(); } else start();
 openMenu();
 

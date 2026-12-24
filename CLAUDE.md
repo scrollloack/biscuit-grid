@@ -18,7 +18,7 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 |---|---|
 | Layout | `<style>` |
 | The two looks (biscuit, plain) | `[data-look]` rules in `<style>`, `PALETTES`, `setBlock`, `showLook`; the choice is stored under key `blocks-look` |
-| Shapes, dealing, scoring, line clears | `BASE`, `deal`, `drop` |
+| Shapes, dealing, scoring, line clears | `BASE`, `deal`, `place`, `drop` |
 | Dragging | `drag` |
 | Confetti, score pop-up, losing sequence | `confetti`, `popup`, `gameOver` |
 | Start page | `<dialog id="menu">`, `openMenu` |
