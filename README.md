@@ -20,9 +20,7 @@ It was made because ad-heavy puzzle games keep interrupting play. This one insta
 
 ## Install on Android
 
-The game is not hosted yet, so there is no link to install from. Once it is on an HTTPS address:
-
-1. Open the address in Chrome on the phone.
+1. Open https://scrollloack.github.io/biscuit-grid/ in Chrome on the phone.
 2. Tap the menu (three dots), then **Add to Home screen**, then **Install**.
 3. Open **Biscuit Grid** from the home screen.
 

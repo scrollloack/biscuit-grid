@@ -35,4 +35,4 @@ Ad-free block puzzle game for the browser. It installs on Android from Chrome an
 - No ads, no dependencies, no network calls after the first load.
 - Original work: do not copy the name, art, sounds or look of an existing game.
 - Storage keys and the cache name keep the old `blocks` prefix on purpose: renaming them wipes saved scores.
-- Not hosted yet. Do not turn on GitHub Pages or other hosting unless the owner asks.
+- Hosted on GitHub Pages at https://scrollloack.github.io/biscuit-grid/, built from the root of `main`. Every push to `main` goes live to players, so check a change before pushing.
